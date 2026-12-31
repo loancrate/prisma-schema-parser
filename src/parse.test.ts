@@ -182,6 +182,33 @@ describe("parsePrismaType", () => {
 });
 
 describe("parsePrismaExpression", () => {
+  test("decodes an isolated surrogate as a JSON string", () => {
+    expect(stripAst(parsePrismaExpression(String.raw`"\ud800"`))).toStrictEqual(
+      {
+        kind: "literal",
+        value: "\ud800",
+      },
+    );
+  });
+
+  test("decodes string escapes", () => {
+    const value = '"\\/\b\f\n\r\t\u00e9\ud83d\ude00';
+    const source = String.raw`"\"\\\/\b\f\n\r\t\u00e9\ud83d\ude00"`;
+    expect(stripAst(parsePrismaExpression(source))).toStrictEqual({
+      kind: "literal",
+      value,
+    });
+  });
+
+  test.each([
+    String.raw`"\x41"`,
+    String.raw`"\u123"`,
+    String.raw`"\u12xy"`,
+    '"a\nb"',
+  ])("rejects invalid string %s", (source) => {
+    expect(() => parsePrismaExpression(source)).toThrow();
+  });
+
   test("path", () => {
     expect(
       stripAst(parsePrismaExpression("foo.bar")),

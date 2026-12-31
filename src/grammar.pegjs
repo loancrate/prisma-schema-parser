@@ -189,11 +189,12 @@ boolean_literal = ("false" / "true")
 numeric_literal = "-"? [0-9]+ ("." [0-9]+)?
 { return { kind: "literal", value: parseInt(text()) }; }
 
-string_literal = '"' value:string_content '"'
-{ return { kind: "literal", value }; }
+string_literal = '"' string_content '"'
+{ return { kind: "literal", value: JSON.parse(text()) }; }
 
-string_content = ("\\" . / [^\0-\x1F"])*
-{ return text(); }
+string_content = ("\\" (["\\/bfnrt] / "u" hex_digit hex_digit hex_digit hex_digit) / [^\0-\x1F"\\])*
+
+hex_digit = [0-9a-f]i
 
 __ "horizontal whitespace" = [ \t]*
 
