@@ -1,4 +1,5 @@
 import testAst from "../test-data/ast";
+import { parsePrismaSchema, parsePrismaType } from "./parse";
 import { formatAst, formatSourceLocation, formatSourceRange } from "./format";
 import { readFileSync } from "fs";
 import { join, dirname } from "path";
@@ -11,6 +12,26 @@ function normalizeWhitespace(s: string): string {
 }
 
 describe("formatAst", () => {
+  test("preserves escaped strings on repeated formatting", () => {
+    const source = String.raw`datasource db {
+  provider = "sqlite"
+  url = "file:C:\\data\\dev.db"
+}
+
+model User {
+  name String @default("say \"hi\"\n")
+}`;
+    const formatted = formatAst(parsePrismaSchema(source));
+    expect(formatted).toContain(String.raw`"file:C:\\data\\dev.db"`);
+    expect(formatted).toContain(String.raw`"say \"hi\"\n"`);
+    expect(formatAst(parsePrismaSchema(formatted))).toBe(formatted);
+  });
+
+  test("round-trips escaped unsupported types", () => {
+    const source = String.raw`Unsupported("a\"b")`;
+    expect(formatAst(parsePrismaType(source))).toBe(source);
+  });
+
   test("complete schema", () => {
     const schema = readFileSync(join(testData, "schema.prisma"), {
       encoding: "utf8",

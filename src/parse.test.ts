@@ -182,6 +182,43 @@ describe("parsePrismaType", () => {
 });
 
 describe("parsePrismaExpression", () => {
+  test.each([
+    [String.raw`"\uD800\uDC00"`, "\u{10000}"],
+    [String.raw`"\udbff\udfff"`, "\u{10ffff}"],
+    [String.raw`"\ud7ff\ue000"`, "\ud7ff\ue000"],
+    [String.raw`"\\ud800"`, String.raw`\ud800`],
+    ['"😀"', "😀"],
+  ])("decodes Unicode and literal backslashes in %s", (source, value) => {
+    expect(stripAst(parsePrismaExpression(source))).toStrictEqual({
+      kind: "literal",
+      value,
+    });
+  });
+
+  test("decodes string escapes", () => {
+    const value = '"\\/\b\f\n\r\t\u00e9\ud83d\ude00';
+    const source = String.raw`"\"\\\/\b\f\n\r\t\u00e9\ud83d\ude00"`;
+    expect(stripAst(parsePrismaExpression(source))).toStrictEqual({
+      kind: "literal",
+      value,
+    });
+  });
+
+  test.each([
+    String.raw`"\ud800"`,
+    String.raw`"\uDFFF"`,
+    String.raw`"\ude00\ud83d"`,
+    String.raw`"\uD800\uD800"`,
+    String.raw`"\\\ud800"`,
+    String.raw`"\uD800\u0041"`,
+    String.raw`"\x41"`,
+    String.raw`"\u123"`,
+    String.raw`"\u12xy"`,
+    '"a\nb"',
+  ])("rejects invalid string %s", (source) => {
+    expect(() => parsePrismaExpression(source)).toThrow();
+  });
+
   test("path", () => {
     expect(
       stripAst(parsePrismaExpression("foo.bar")),
