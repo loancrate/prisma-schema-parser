@@ -182,13 +182,17 @@ describe("parsePrismaType", () => {
 });
 
 describe("parsePrismaExpression", () => {
-  test("decodes an isolated surrogate as a JSON string", () => {
-    expect(stripAst(parsePrismaExpression(String.raw`"\ud800"`))).toStrictEqual(
-      {
-        kind: "literal",
-        value: "\ud800",
-      },
-    );
+  test.each([
+    [String.raw`"\uD800\uDC00"`, "\u{10000}"],
+    [String.raw`"\udbff\udfff"`, "\u{10ffff}"],
+    [String.raw`"\ud7ff\ue000"`, "\ud7ff\ue000"],
+    [String.raw`"\\ud800"`, String.raw`\ud800`],
+    ['"😀"', "😀"],
+  ])("decodes Unicode and literal backslashes in %s", (source, value) => {
+    expect(stripAst(parsePrismaExpression(source))).toStrictEqual({
+      kind: "literal",
+      value,
+    });
   });
 
   test("decodes string escapes", () => {
@@ -201,6 +205,12 @@ describe("parsePrismaExpression", () => {
   });
 
   test.each([
+    String.raw`"\ud800"`,
+    String.raw`"\uDFFF"`,
+    String.raw`"\ude00\ud83d"`,
+    String.raw`"\uD800\uD800"`,
+    String.raw`"\\\ud800"`,
+    String.raw`"\uD800\u0041"`,
     String.raw`"\x41"`,
     String.raw`"\u123"`,
     String.raw`"\u12xy"`,

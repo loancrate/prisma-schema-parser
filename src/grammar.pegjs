@@ -192,7 +192,11 @@ numeric_literal = "-"? [0-9]+ ("." [0-9]+)?
 string_literal = '"' string_content '"'
 { return { kind: "literal", value: JSON.parse(text()) }; }
 
-string_content = ("\\" (["\\/bfnrt] / "u" hex_digit hex_digit hex_digit hex_digit) / [^\0-\x1F"\\])*
+string_content = ("\\" (["\\/bfnrt] / "u" unicode_escape) / [^\0-\x1F"\\])*
+
+// A high surrogate must be followed by a low surrogate.
+unicode_escape = [dD] [89aAbB] hex_digit hex_digit "\\u" [dD] [c-fC-F] hex_digit hex_digit
+  / !([dD] [89a-fA-F]) hex_digit hex_digit hex_digit hex_digit
 
 hex_digit = [0-9a-f]i
 
